@@ -84,6 +84,27 @@ The exit code is `0` if all files succeeded, otherwise `1`.
 | `--no-peppol-validation` | Skip the Peppol validation of the result |
 | `--force-output` | Write the UBL even if the Peppol validation reports errors |
 
+### Docker
+
+`zugferd-to-peppol-bis-cli/Dockerfile` builds an image with the client (Eclipse Temurin 25 JRE); the arguments of `docker run`
+after the image name are passed to the client. Mount the files to work on to `/data`, the working directory of the image:
+
+```shell
+docker run --rm -v "$PWD:/data" phelger/zugferd-to-peppol-bis \
+       --seller-endpoint 0204:991-12345-67 \
+       --buyer-endpoint 0204:991-76543-21 \
+       -o out invoice.pdf
+```
+
+Only files below the mounted folder are visible. The exit code of the client is the exit code of `docker run`.
+
+`docker/build-all.sh [version]` (run from `docker/`) builds the image `phelger/zugferd-to-peppol-bis` of a released version for linux/amd64 and
+linux/arm64 and pushes it, tagged `<version>` and `latest`; without the parameter, the version set in the script is used.
+The `Dockerfile` (build argument `VERSION`, required) always downloads `zugferd-to-peppol-bis-cli-<version>-shaded.jar` from the GitHub
+release of the tag `zugferd-to-peppol-bis-parent-pom-<version>`. A local build is never used, so that no local files end up in the image.
+Pushing needs a `docker login` first. The image contains an AOT cache of JDK 25 (classes loaded and linked ahead of time), created when the image is built
+by a training run (the conversion of a ZUGFeRD test file of kaltblut) - every run starts considerably faster.
+
 ## Library
 
 ```java
@@ -113,6 +134,9 @@ The CLI already includes it.
 * The PDF is embedded as-is. Mind the size limits of your Peppol Access Point.
 
 # News and noteworthy
+
+v1.0.1 - work in progress
+* Added a Docker image `phelger/zugferd-to-peppol-bis` of the command line client (`zugferd-to-peppol-bis-cli/Dockerfile`, `docker/build-all.sh`)
 
 v1.0.0 - 2026-11-04
 * Initial version
