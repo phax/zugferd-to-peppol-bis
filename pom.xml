@@ -70,6 +70,7 @@
     <kaltblut.version>1.0.0</kaltblut.version>
     <phive-rules.version>4.7.4</phive-rules.version>
     <phlox.version>0.6.1</phlox.version>
+    <phive.version>12.5.0</phive.version>
     <ph-pdf-layout.version>8.4.5</ph-pdf-layout.version>
   </properties>
 
@@ -119,6 +120,13 @@
         <groupId>com.helger</groupId>
         <artifactId>en16931-cii2ubl</artifactId>
         <version>${en16931-cii2ubl.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.phive</groupId>
+        <artifactId>phive-bom</artifactId>
+        <version>${phive.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
       </dependency>
       <dependency>
         <groupId>com.helger.phive.rules</groupId>
