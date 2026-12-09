@@ -47,12 +47,17 @@ public final class ZugferdToPeppolSettings
    * Default value for {@link #getAttachmentFilename()}.
    */
   public static final String DEFAULT_ATTACHMENT_FILENAME = "invoice.pdf";
+  /**
+   * Default value for {@link #isForceUBLConversion()}.
+   */
+  public static final boolean DEFAULT_FORCE_UBL_CONVERSION = false;
 
   private EZugferdCountry m_eCountry = EZugferdCountry.OTHER;
   private boolean m_bCheckPdfA3 = DEFAULT_CHECK_PDFA3;
   private boolean m_bApplyDePdfADowngrade = DEFAULT_APPLY_DE_PDFA_DOWNGRADE;
   private boolean m_bValidatePeppol = DEFAULT_VALIDATE_PEPPOL;
   private String m_sAttachmentFilename = DEFAULT_ATTACHMENT_FILENAME;
+  private boolean m_bForceUBLConversion = DEFAULT_FORCE_UBL_CONVERSION;
   private String m_sSellerEndpointScheme;
   private String m_sSellerEndpointID;
   private String m_sBuyerEndpointScheme;
@@ -134,7 +139,8 @@ public final class ZugferdToPeppolSettings
   }
 
   /**
-   * @return <code>true</code> if the result is validated against Peppol BIS Billing 3.
+   * @return <code>true</code> if the result is validated: a UBL against Peppol BIS Billing 3, a CII
+   *         that is kept as is against the rules of its specification (ZUGFeRD or XRechnung).
    */
   public boolean isValidatePeppol ()
   {
@@ -142,7 +148,7 @@ public final class ZugferdToPeppolSettings
   }
 
   /**
-   * Enable or disable the Peppol BIS Billing 3 validation of the result.
+   * Enable or disable the validation of the result.
    *
    * @param bValidatePeppol
    *        <code>true</code> to validate.
@@ -181,6 +187,31 @@ public final class ZugferdToPeppolSettings
   }
 
   /**
+   * @return <code>true</code> if the CII is always converted to UBL, <code>false</code> if a CII
+   *         whose document type is part of the Peppol code list is kept as is.
+   */
+  public boolean isForceUBLConversion ()
+  {
+    return m_bForceUBLConversion;
+  }
+
+  /**
+   * Force the conversion to UBL. By default a CII whose document type (based on the Customization
+   * ID, BT-24) is part of the Peppol code list (active or deprecated) is not converted, but sent as
+   * CII via Peppol.
+   *
+   * @param bForceUBLConversion
+   *        <code>true</code> to always convert to UBL.
+   * @return this for chaining
+   */
+  @NonNull
+  public ZugferdToPeppolSettings setForceUBLConversion (final boolean bForceUBLConversion)
+  {
+    m_bForceUBLConversion = bForceUBLConversion;
+    return this;
+  }
+
+  /**
    * @return The seller endpoint scheme or <code>null</code>.
    */
   @Nullable
@@ -200,7 +231,7 @@ public final class ZugferdToPeppolSettings
 
   /**
    * Set the seller electronic address (BT-34). ZUGFeRD has no equivalent, but Peppol requires it.
-   * It is only applied if the UBL has no seller endpoint ID.
+   * It is only applied if the UBL or CII has no seller endpoint ID.
    *
    * @param sScheme
    *        The Peppol participant identifier scheme (e.g. <code>0204</code>). May be
@@ -237,7 +268,7 @@ public final class ZugferdToPeppolSettings
 
   /**
    * Set the buyer electronic address (BT-49). ZUGFeRD has no equivalent, but Peppol requires it. It
-   * is only applied if the UBL has no buyer endpoint ID.
+   * is only applied if the UBL or CII has no buyer endpoint ID.
    *
    * @param sScheme
    *        The Peppol participant identifier scheme (e.g. <code>0204</code>). May be

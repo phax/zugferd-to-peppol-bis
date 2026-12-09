@@ -16,6 +16,7 @@
  */
 package com.helger.zugferd2peppol;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -37,26 +38,31 @@ import com.helger.kaltblut.testfiles.KaltblutTestFiles;
  */
 public final class ZugferdToPeppolConverterTest
 {
-  private static ZugferdToPeppolResult _convert (final String sPath) throws IOException
+  private static ZugferdToPeppolResult _convert (final String sPath, final boolean bForceUBL) throws IOException
   {
     final byte [] aPDF = KaltblutTestFiles.readBytes (sPath);
     assertNotNull (sPath, aPDF);
     final ZugferdToPeppolSettings aSettings = new ZugferdToPeppolSettings ().setSellerEndpoint ("0204", "991-12345-67")
                                                                            .setBuyerEndpoint ("0204", "991-76543-21")
-                                                                           .setDefaultBuyerReference ("04011000-12345-34");
+                                                                           .setDefaultBuyerReference ("04011000-12345-34")
+                                                                           .setForceUBLConversion (bForceUBL);
     final ZugferdToPeppolResult aResult = new ZugferdToPeppolConverter (aSettings).convert (HybridSource.fromBytes (aPDF));
     if (aResult.getPeppolResult () != null)
       aResult.getPeppolResult ().forEachFlattened (x -> System.out.println (sPath + ": " + x.getAsString (java.util.Locale.ROOT)));
     return aResult;
   }
 
-  private static void _assertSuccess (final String sPath, final String... aAllowedErrorIDs) throws IOException
+  private static void _assertSuccess (final String sPath,
+                                      final boolean bForceUBL,
+                                      final EOutputSyntax eExpectedSyntax,
+                                      final String... aAllowedErrorIDs) throws IOException
   {
-    final ZugferdToPeppolResult aResult = _convert (sPath);
+    final ZugferdToPeppolResult aResult = _convert (sPath, bForceUBL);
     assertNull (aResult.getRejectionReason ());
     assertTrue (aResult.getHybridResult ().toString (), aResult.getHybridResult ().isValid ());
     assertTrue (aResult.getConversionErrors ().toString (), aResult.getConversionErrors ().containsNoError ());
-    assertTrue (aResult.hasUBLXML ());
+    assertTrue (aResult.hasXML ());
+    assertEquals (eExpectedSyntax, aResult.getOutputSyntax ());
     if (aAllowedErrorIDs.length == 0)
       assertTrue (aResult.isSuccess ());
     else
@@ -69,25 +75,45 @@ public final class ZugferdToPeppolConverterTest
       });
     }
 
-    final String sUBL = new String (aResult.getUBLXML (), StandardCharsets.UTF_8);
-    assertTrue (sUBL.contains (ZugferdToPeppolConverter.PEPPOL_BIS_BILLING_3_CUSTOMIZATION_ID));
-    assertTrue (sUBL.contains (ZugferdToPeppolConverter.PEPPOL_BIS_BILLING_3_PROFILE_ID));
-    assertTrue (sUBL.contains ("EmbeddedDocumentBinaryObject"));
+    final String sXML = new String (aResult.getXML (), StandardCharsets.UTF_8);
+    if (eExpectedSyntax == EOutputSyntax.UBL)
+    {
+      assertTrue (sXML.contains (ZugferdToPeppolConverter.PEPPOL_BIS_BILLING_3_CUSTOMIZATION_ID));
+      assertTrue (sXML.contains (ZugferdToPeppolConverter.PEPPOL_BIS_BILLING_3_PROFILE_ID));
+      assertTrue (sXML.contains ("EmbeddedDocumentBinaryObject"));
+    }
+    else
+    {
+      assertTrue (sXML.contains ("CrossIndustryInvoice"));
+      assertTrue (sXML.contains ("AttachmentBinaryObject"));
+      assertTrue (sXML.contains ("991-12345-67"));
+      assertTrue (sXML.contains ("991-76543-21"));
+    }
   }
 
   @Test
   public void testEN16931 () throws IOException
   {
     // The sample lacks payment means and seller contact, which the German rules in Peppol demand
-    _assertSuccess (KaltblutTestFiles.ZF_2_0_1_EN16931, "DE-R-001", "DE-R-002");
+    _assertSuccess (KaltblutTestFiles.ZF_2_0_1_EN16931, true, EOutputSyntax.UBL, "DE-R-001", "DE-R-002");
     // The sample uses the invoice type code 204 which is not allowed in Peppol
-    _assertSuccess (KaltblutTestFiles.ZF_2_1_EN16931_EMBEDDED, "PEPPOL-EN16931-P0100");
+    _assertSuccess (KaltblutTestFiles.ZF_2_1_EN16931_EMBEDDED, true, EOutputSyntax.UBL, "PEPPOL-EN16931-P0100");
+  }
+
+  @Test
+  public void testEN16931KeepCII () throws IOException
+  {
+    // The EN 16931 Customization ID is part of the Peppol code list
+    _assertSuccess (KaltblutTestFiles.ZF_2_0_1_EN16931, false, EOutputSyntax.CII);
+    // The sample has a seller contact with both person name and department name
+    _assertSuccess (KaltblutTestFiles.ZF_2_1_EN16931_EMBEDDED, false, EOutputSyntax.CII, "CII-SR-465");
   }
 
   @Test
   public void testXRechnung () throws IOException
   {
-    _assertSuccess (KaltblutTestFiles.ZF_2_2_XRECHNUNG);
+    _assertSuccess (KaltblutTestFiles.ZF_2_2_XRECHNUNG, true, EOutputSyntax.UBL);
+    _assertSuccess (KaltblutTestFiles.ZF_2_2_XRECHNUNG, false, EOutputSyntax.UBL);
   }
 
   @Test
@@ -95,9 +121,9 @@ public final class ZugferdToPeppolConverterTest
   {
     for (final String s : Arrays.asList (KaltblutTestFiles.ZF_2_3_MINIMUM, KaltblutTestFiles.ZF_2_4_BASIC_WL))
     {
-      final ZugferdToPeppolResult aResult = _convert (s);
+      final ZugferdToPeppolResult aResult = _convert (s, false);
       assertNotNull (s, aResult.getRejectionReason ());
-      assertFalse (aResult.hasUBLXML ());
+      assertFalse (aResult.hasXML ());
       assertFalse (aResult.isSuccess ());
     }
   }

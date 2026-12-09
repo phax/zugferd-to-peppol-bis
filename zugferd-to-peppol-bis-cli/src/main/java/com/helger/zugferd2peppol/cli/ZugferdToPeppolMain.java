@@ -30,6 +30,7 @@ import com.helger.io.file.FilenameHelper;
 import com.helger.kaltblut.core.model.EZugferdCountry;
 import com.helger.kaltblut.core.source.HybridSource;
 import com.helger.kaltblut.core.validate.HybridFinding;
+import com.helger.zugferd2peppol.EOutputSyntax;
 import com.helger.zugferd2peppol.ZugferdToPeppolConverter;
 import com.helger.zugferd2peppol.ZugferdToPeppolResult;
 import com.helger.zugferd2peppol.ZugferdToPeppolSettings;
@@ -40,13 +41,15 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
 /**
- * Command-line client to convert ZUGFeRD / Factur-X PDFs to Peppol BIS Billing 3 UBL.
+ * Command-line client to convert ZUGFeRD / Factur-X PDFs to Peppol BIS Billing 3 UBL, or to keep
+ * the CII if its document type is part of the Peppol code list.
  *
  * @author Philip Helger
  */
 @Command (name = "zugferd-to-peppol-bis",
           mixinStandardHelpOptions = true,
-          description = "Converts ZUGFeRD / Factur-X hybrid invoices to Peppol BIS Billing 3 UBL invoices with the PDF embedded",
+          description = "Converts ZUGFeRD / Factur-X hybrid invoices to Peppol BIS Billing 3 UBL invoices with the PDF embedded. " +
+                        "A CII whose document type is part of the Peppol code list is kept as CII (with the PDF embedded) unless --force-ubl is used.",
           separator = " ")
 public final class ZugferdToPeppolMain implements Callable <Integer>
 {
@@ -55,7 +58,7 @@ public final class ZugferdToPeppolMain implements Callable <Integer>
 
   @Option (names = { "-o", "--output-dir" },
            paramLabel = "dir",
-           description = "Directory for the UBL files. Default is the directory of the respective PDF.")
+           description = "Directory for the UBL / CII files. Default is the directory of the respective PDF.")
   private File m_aOutputDir;
 
   @Option (names = { "-c", "--country" },
@@ -83,10 +86,15 @@ public final class ZugferdToPeppolMain implements Callable <Integer>
            description = "Buyer reference (BT-10) to use if the invoice has neither a buyer reference nor an order reference")
   private String m_sBuyerReference;
 
-  @Option (names = "--no-peppol-validation", description = "Skip the validation of the result against Peppol BIS Billing 3")
+  @Option (names = "--force-ubl",
+           description = "Always convert to UBL, even if the document type of the CII is part of the Peppol code list")
+  private boolean m_bForceUBL;
+
+  @Option (names = "--no-peppol-validation",
+           description = "Skip the validation of the result (UBL against Peppol BIS Billing 3, CII against ZUGFeRD or XRechnung)")
   private boolean m_bNoPeppolValidation;
 
-  @Option (names = "--force-output", description = "Write the UBL file even if the Peppol validation reports errors")
+  @Option (names = "--force-output", description = "Write the UBL / CII file even if the validation reports errors")
   private boolean m_bForceOutput;
 
   private static void _parseEndpoint (@Nullable final String sValue,
@@ -117,6 +125,7 @@ public final class ZugferdToPeppolMain implements Callable <Integer>
                .setApplyDePdfADowngrade (!m_bNoDeDowngrade)
                .setValidatePeppol (!m_bNoPeppolValidation)
                .setAttachmentFilename (aFile.getName ())
+               .setForceUBLConversion (m_bForceUBL)
                .setDefaultBuyerReference (m_sBuyerReference);
       _parseEndpoint (m_sSellerEndpoint, true, aSettings);
       _parseEndpoint (m_sBuyerEndpoint, false, aSettings);
@@ -132,12 +141,13 @@ public final class ZugferdToPeppolMain implements Callable <Integer>
       if (aResult.getPeppolResult () != null)
         aResult.getPeppolResult ().forEachFlattened (x -> System.out.println ("  [PEPPOL] " + x.getAsString (Locale.ROOT)));
 
-      if (aResult.hasUBLXML () && (aResult.isSuccess () || m_bForceOutput))
+      if (aResult.hasXML () && (aResult.isSuccess () || m_bForceOutput))
       {
         final File aDir = m_aOutputDir != null ? m_aOutputDir : aFile.getAbsoluteFile ().getParentFile ();
-        final File aDestFile = new File (aDir, FilenameHelper.getBaseName (aFile.getName ()) + "-ubl.xml");
+        final String sSuffix = aResult.getOutputSyntax () == EOutputSyntax.CII ? "-cii.xml" : "-ubl.xml";
+        final File aDestFile = new File (aDir, FilenameHelper.getBaseName (aFile.getName ()) + sSuffix);
         Files.createDirectories (aDir.toPath ());
-        Files.write (aDestFile.toPath (), aResult.getUBLXML ());
+        Files.write (aDestFile.toPath (), aResult.getXML ());
         System.out.println ("  Wrote " + aDestFile.getPath ());
       }
       System.out.println ("  => " + (aResult.isSuccess () ? "OK" : "FAILED"));

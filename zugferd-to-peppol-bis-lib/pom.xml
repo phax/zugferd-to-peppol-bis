@@ -66,6 +66,25 @@
       <groupId>com.helger.phive.rules</groupId>
       <artifactId>phive-rules-peppol</artifactId>
     </dependency>
+    <!-- Determines the Customization ID of the embedded CII -->
+    <dependency>
+      <groupId>com.helger</groupId>
+      <artifactId>ddd</artifactId>
+    </dependency>
+    <!-- The Peppol code list of document types -->
+    <dependency>
+      <groupId>com.helger.peppol</groupId>
+      <artifactId>peppol-id</artifactId>
+    </dependency>
+    <!-- Validation of a CII that is kept as is -->
+    <dependency>
+      <groupId>com.helger.phive.rules</groupId>
+      <artifactId>phive-rules-zugferd</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.helger.phive.rules</groupId>
+      <artifactId>phive-rules-xrechnung</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>com.helger.kaltblut</groupId>

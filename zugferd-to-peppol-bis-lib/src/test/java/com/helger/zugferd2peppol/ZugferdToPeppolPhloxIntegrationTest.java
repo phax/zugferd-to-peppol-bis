@@ -64,9 +64,12 @@ public final class ZugferdToPeppolPhloxIntegrationTest
   private static final String UBL_INVOICE_NS = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
   private static final String UBL_CREDITNOTE_NS = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
   private static final String CBC_NS = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+  private static final String CII_NS = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
+  private static final String RAM_NS = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
 
   private static final String CII_INVOICE = "2017/cii/CII_example7.xml";
   private static final String CII_CREDITNOTE = "2017/cii/CII_example1-CreditNote.xml";
+  private static final String CII_XRECHNUNG_30 = "2017/cii/xrechnung/3.0.2/01.01a-INVOICE_uncefact.xml";
 
   private static byte @NonNull [] _readBytes (@NonNull final String sPath)
   {
@@ -107,11 +110,12 @@ public final class ZugferdToPeppolPhloxIntegrationTest
   }
 
   @NonNull
-  private static ZugferdToPeppolResult _convert (final byte @NonNull [] aPDF) throws Exception
+  private static ZugferdToPeppolResult _convert (final byte @NonNull [] aPDF, final boolean bForceUBL) throws Exception
   {
     final ZugferdToPeppolSettings aSettings = new ZugferdToPeppolSettings ().setSellerEndpoint ("0204", "991-12345-67")
                                                                             .setBuyerEndpoint ("0204", "991-76543-21")
-                                                                            .setDefaultBuyerReference ("04011000-12345-34");
+                                                                            .setDefaultBuyerReference ("04011000-12345-34")
+                                                                            .setForceUBLConversion (bForceUBL);
     return new ZugferdToPeppolConverter (aSettings).convert (HybridSource.fromBytes (aPDF));
   }
 
@@ -125,14 +129,16 @@ public final class ZugferdToPeppolPhloxIntegrationTest
     return aNL.item (0).getTextContent ().trim ();
   }
 
-  private static void _testConvert (@NonNull final String sPath,
-                                    final boolean bIsCreditNote,
-                                    final String... aAllowedErrorIDs) throws Exception
+  @NonNull
+  private static ZugferdToPeppolResult _createAndConvert (@NonNull final String sPath,
+                                                          final boolean bForceUBL,
+                                                          @NonNull final EOutputSyntax eExpectedSyntax,
+                                                          final String... aAllowedErrorIDs) throws Exception
   {
     final byte [] aCII = _readBytes (sPath);
     final byte [] aPDF = _createZugferd (sPath, aCII);
 
-    final ZugferdToPeppolResult aResult = _convert (aPDF);
+    final ZugferdToPeppolResult aResult = _convert (aPDF, bForceUBL);
     if (aResult.getPeppolResult () != null)
       aResult.getPeppolResult ()
              .forEachFlattened (x -> System.out.println (sPath + ": " + x.getAsString (Locale.ROOT)));
@@ -141,8 +147,9 @@ public final class ZugferdToPeppolPhloxIntegrationTest
     assertNull (aResult.getRejectionReason ());
     assertTrue (aResult.getHybridResult ().getAllFindings ().toString (), aResult.getHybridResult ().isValid ());
     assertTrue (aResult.getConversionErrors ().toString (), aResult.getConversionErrors ().containsNoError ());
-    assertTrue (aResult.hasUBLXML ());
-    // ... that converts to a valid Peppol BIS Billing 3 invoice
+    assertTrue (aResult.hasXML ());
+    assertEquals (eExpectedSyntax, aResult.getOutputSyntax ());
+    // ... that results in a valid invoice
     if (aAllowedErrorIDs.length == 0)
       assertTrue (aResult.isSuccess ());
     else
@@ -155,7 +162,25 @@ public final class ZugferdToPeppolPhloxIntegrationTest
       });
     }
 
-    final Document aDoc = DOMReader.readXMLDOM (new String (aResult.getUBLXML (), StandardCharsets.UTF_8));
+    return aResult;
+  }
+
+  @NonNull
+  private static String _getCIIID (@NonNull final String sPath)
+  {
+    final Document aCIIDoc = DOMReader.readXMLDOM (new String (_readBytes (sPath), StandardCharsets.UTF_8));
+    assertNotNull (aCIIDoc);
+    final Element aCIIExchangedDocument = (Element) aCIIDoc.getElementsByTagNameNS ("*", "ExchangedDocument").item (0);
+    return aCIIExchangedDocument.getElementsByTagNameNS ("*", "ID").item (0).getTextContent ().trim ();
+  }
+
+  private static void _testConvert (@NonNull final String sPath,
+                                    final boolean bIsCreditNote,
+                                    final String... aAllowedErrorIDs) throws Exception
+  {
+    final ZugferdToPeppolResult aResult = _createAndConvert (sPath, true, EOutputSyntax.UBL, aAllowedErrorIDs);
+
+    final Document aDoc = DOMReader.readXMLDOM (new String (aResult.getXML (), StandardCharsets.UTF_8));
     assertNotNull (aDoc);
     final Element aRoot = aDoc.getDocumentElement ();
     assertEquals (bIsCreditNote ? UBL_CREDITNOTE_NS : UBL_INVOICE_NS, aRoot.getNamespaceURI ());
@@ -164,14 +189,30 @@ public final class ZugferdToPeppolPhloxIntegrationTest
     assertEquals (ZugferdToPeppolConverter.PEPPOL_BIS_BILLING_3_PROFILE_ID, _getFirstText (aDoc, CBC_NS, "ProfileID"));
 
     // The ID of the CII must be the ID of the UBL
-    final Document aCIIDoc = DOMReader.readXMLDOM (new String (aCII, StandardCharsets.UTF_8));
-    assertNotNull (aCIIDoc);
-    final Element aCIIExchangedDocument = (Element) aCIIDoc.getElementsByTagNameNS ("*", "ExchangedDocument").item (0);
-    final String sCIIID = aCIIExchangedDocument.getElementsByTagNameNS ("*", "ID").item (0).getTextContent ().trim ();
-    assertEquals (sCIIID, aRoot.getElementsByTagNameNS (CBC_NS, "ID").item (0).getTextContent ().trim ());
+    assertEquals (_getCIIID (sPath), aRoot.getElementsByTagNameNS (CBC_NS, "ID").item (0).getTextContent ().trim ());
 
     // The PDF is embedded
     final NodeList aEmbedded = aDoc.getElementsByTagNameNS (CBC_NS, "EmbeddedDocumentBinaryObject");
+    assertEquals (1, aEmbedded.getLength ());
+    assertEquals ("application/pdf", ((Element) aEmbedded.item (0)).getAttribute ("mimeCode"));
+  }
+
+  private static void _testKeepCII (@NonNull final String sPath, final String... aAllowedErrorIDs) throws Exception
+  {
+    final ZugferdToPeppolResult aResult = _createAndConvert (sPath, false, EOutputSyntax.CII, aAllowedErrorIDs);
+
+    final Document aDoc = DOMReader.readXMLDOM (new String (aResult.getXML (), StandardCharsets.UTF_8));
+    assertNotNull (aDoc);
+    final Element aRoot = aDoc.getDocumentElement ();
+    assertEquals (CII_NS, aRoot.getNamespaceURI ());
+
+    // The ID is unchanged
+    final Element aExchangedDocument = (Element) aDoc.getElementsByTagNameNS ("*", "ExchangedDocument").item (0);
+    assertEquals (_getCIIID (sPath),
+                  aExchangedDocument.getElementsByTagNameNS (RAM_NS, "ID").item (0).getTextContent ().trim ());
+
+    // The PDF is embedded
+    final NodeList aEmbedded = aDoc.getElementsByTagNameNS (RAM_NS, "AttachmentBinaryObject");
     assertEquals (1, aEmbedded.getLength ());
     assertEquals ("application/pdf", ((Element) aEmbedded.item (0)).getAttribute ("mimeCode"));
   }
@@ -187,5 +228,17 @@ public final class ZugferdToPeppolPhloxIntegrationTest
   {
     // The sample violates the Dutch rules for the invoice type code and the seller
     _testConvert (CII_CREDITNOTE, true, "NL-R-001", "NL-R-003");
+  }
+
+  @Test
+  public void testKeepCIIEN16931 () throws Exception
+  {
+    _testKeepCII (CII_INVOICE);
+  }
+
+  @Test
+  public void testKeepCIIXRechnung () throws Exception
+  {
+    _testKeepCII (CII_XRECHNUNG_30);
   }
 }

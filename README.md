@@ -11,13 +11,19 @@ The original PDF is embedded as base64 into the UBL (BG-24 "Additional supportin
 
 ![Hybrid PDF with embedded CII XML is converted to a Peppol BIS Billing 3 UBL XML with the embedded PDF](docs/conversion.svg)
 
-It glues together three existing projects:
+If the document type of the embedded CII (based on its Customization ID, BT-24) is already part of the Peppol code list - e.g. the ZUGFeRD / Factur-X profile `EN 16931` or XRechnung 3.0 CII - the CII is not mapped to UBL by default, but sent as it is, with the PDF embedded into the CII.
+The mapping to UBL can be forced (`--force-ubl`, `setForceUBLConversion (true)`).
+
+![Hybrid PDF with embedded CII XML whose Customization ID is part of the Peppol code list stays a CII XML with the embedded PDF](docs/conversion-cii.svg)
+
+It glues together existing projects:
 
 | Step | Project | Purpose |
 | ---- | ------- | ------- |
 | 1 | [kaltblut](https://github.com/phax/kaltblut) | Detect flavor and profile, validate the PDF carrier rules (incl. PDF/A-3 via veraPDF) and extract the embedded XML |
-| 2 | [en16931-cii2ubl](https://github.com/phax/en16931-cii2ubl) | Convert CII D16B to UBL 2.1 |
-| 3 | [phive-rules-peppol](https://github.com/phax/phive-rules) | Validate the result against the Peppol BIS Billing 3 rules (XSD + Schematron) |
+| 2 | [ddd](https://github.com/phax/ddd) and [peppol-commons](https://github.com/phax/peppol-commons) (`peppol-id`) | Determine the Customization ID of the CII and check if its document type is part of the Peppol code list |
+| 3 | [en16931-cii2ubl](https://github.com/phax/en16931-cii2ubl) | Convert CII D16B to UBL 2.1 (unless the CII is kept) |
+| 4 | [phive-rules](https://github.com/phax/phive-rules) | Validate a UBL against the Peppol BIS Billing 3 rules (`phive-rules-peppol`), a kept CII against the ZUGFeRD (`phive-rules-zugferd`) or XRechnung (`phive-rules-xrechnung`) rules |
 
 ## Modules
 
@@ -40,13 +46,30 @@ java -jar zugferd-to-peppol-bis-cli/target/zugferd-to-peppol-bis-cli-full.jar --
 2. The profile is checked.
    Rejected are `MINIMUM` and `BASIC WL` (no invoice lines, not EN 16931 compliant), as well as everything from ZUGFeRD 1.0 (`COMFORT`, different CII syntax).
    Converted are `BASIC`, `EN 16931`, `EXTENDED` and `XRECHNUNG`.
-3. The embedded CII D16B XML is converted to UBL 2.1 (Invoice or Credit Note, decided by the converter).
-4. The following values are set, independent of what the CII contained:
+3. Unless the mapping to UBL is forced, the Customization ID of the embedded CII is determined with DDD.
+   If the resulting document type (`urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##<Customization ID>::D16B`) is part of the Peppol code list (state active or deprecated), the CII is kept - see [Keeping the CII](#keeping-the-cii).
+4. Otherwise the embedded CII D16B XML is converted to UBL 2.1 (Invoice or Credit Note, decided by the converter).
+5. The following values are set, independent of what the CII contained:
    * BT-24 CustomizationID: `urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0`
    * BT-23 ProfileID: `urn:fdc:peppol.eu:2017:poacc:billing:01:1.0`
-5. The PDF is added as `cac:AdditionalDocumentReference` with `cbc:EmbeddedDocumentBinaryObject` (`mimeCode="application/pdf"`, `filename` = file name of the PDF; the same value is used as the reference ID).
-6. Optionally the seller and buyer endpoint IDs and a fallback buyer reference are set, but only if the UBL does not contain them (see below).
-7. The result is validated against the currently active Peppol BIS Billing 3 rules via phive.
+6. The PDF is added as `cac:AdditionalDocumentReference` with `cbc:EmbeddedDocumentBinaryObject` (`mimeCode="application/pdf"`, `filename` = file name of the PDF; the same value is used as the reference ID).
+7. Optionally the seller and buyer endpoint IDs and a fallback buyer reference are set, but only if the UBL does not contain them (see below).
+8. The result is validated against the currently active Peppol BIS Billing 3 rules via phive.
+
+### Keeping the CII
+
+The Peppol code list of document types is taken from `peppol-id` (code list version 9.8 with `peppol-commons` 13.4.1).
+At the moment this applies to the Customization IDs of the ZUGFeRD / Factur-X profile `EN 16931` (`urn:cen.eu:en16931:2017`), XRechnung 3.0 (with and without extension), the deprecated XRechnung 2.2 and 2.3 and Peppol BIS Billing 3 CII.
+The ZUGFeRD / Factur-X profiles `BASIC` and `EXTENDED` are not part of it and are always converted to UBL.
+
+1. The PDF is added as `ram:AdditionalReferencedDocument` with type code `916` (BG-24) and `ram:AttachmentBinaryObject` (`mimeCode="application/pdf"`, `filename` = file name of the PDF; the same value is used as the `ram:IssuerAssignedID`).
+2. Optionally the seller and buyer endpoint IDs (`ram:URIUniversalCommunication`) and a fallback buyer reference are set, but only if the CII does not contain them.
+3. Peppol has no CII specific validation rules, so the result is validated against the rules of its specification:
+   * Customization ID `urn:cen.eu:en16931:2017`: the latest active ZUGFeRD `EN 16931` rules (`phive-rules-zugferd`)
+   * all others: the rules determined by DDD, e.g. XRechnung CII (`phive-rules-xrechnung`) or EN 16931 CII for Peppol BIS Billing 3 CII
+4. If no such validation rules are available, the CII is converted to UBL instead.
+
+The Peppol specific rules (e.g. seller and buyer electronic address) are therefore not checked for a kept CII.
 
 ### Data that ZUGFeRD does not contain
 
@@ -71,7 +94,7 @@ java -jar zugferd-to-peppol-bis-cli-full.jar \
      -o out invoice1.pdf invoice2.pdf
 ```
 
-For each `name.pdf` the file `name-ubl.xml` is written to the output directory (default: the directory of the PDF), but only if everything is valid.
+For each `name.pdf` the file `name-ubl.xml` (or `name-cii.xml` if the CII was kept) is written to the output directory (default: the directory of the PDF), but only if everything is valid.
 The exit code is `0` if all files succeeded, otherwise `1`.
 
 | Option | Meaning |
@@ -81,8 +104,9 @@ The exit code is `0` if all files succeeded, otherwise `1`.
 | `--no-pdfa` | Skip the PDF/A-3 validation |
 | `--no-de-pdfa-downgrade` | Do not downgrade PDF/A findings for German invoices |
 | `--seller-endpoint`, `--buyer-endpoint`, `--buyer-reference` | See above |
-| `--no-peppol-validation` | Skip the Peppol validation of the result |
-| `--force-output` | Write the UBL even if the Peppol validation reports errors |
+| `--force-ubl` | Always convert to UBL, even if the document type of the CII is part of the Peppol code list |
+| `--no-peppol-validation` | Skip the validation of the result |
+| `--force-output` | Write the UBL / CII even if the validation reports errors |
 
 ### Docker
 
@@ -113,13 +137,16 @@ final ZugferdToPeppolSettings aSettings = new ZugferdToPeppolSettings ().setSell
                                                                         .setDefaultBuyerReference ("04011000-12345-34");
 final ZugferdToPeppolResult aResult = new ZugferdToPeppolConverter (aSettings).convert (HybridSource.fromFile (new File ("invoice.pdf")));
 if (aResult.isSuccess ())
-  Files.write (Path.of ("invoice-ubl.xml"), aResult.getUBLXML ());
+{
+  // aResult.getOutputSyntax () is UBL or CII
+  Files.write (Path.of ("invoice.xml"), aResult.getXML ());
+}
 else
 {
   // aResult.getHybridResult ()      - kaltblut findings
   // aResult.getRejectionReason ()   - unsupported profile etc.
   // aResult.getConversionErrors ()  - CII to UBL problems
-  // aResult.getPeppolResult ()      - Peppol BIS Billing validation
+  // aResult.getPeppolResult ()      - Peppol BIS Billing validation (UBL) or ZUGFeRD / XRechnung validation (CII)
 }
 ```
 
@@ -137,6 +164,12 @@ The CLI already includes it.
 
 v1.0.1 - work in progress
 * Added a Docker image `phelger/zugferd-to-peppol-bis` of the command line client (`zugferd-to-peppol-bis-cli/Dockerfile`, `docker/build-all.sh`)
+* A CII whose document type (Customization ID) is part of the Peppol code list is no longer converted to UBL by default, but kept as CII with the PDF embedded and validated with the ZUGFeRD or XRechnung rules
+  This changes the default output for the ZUGFeRD / Factur-X profile `EN 16931` and XRechnung 3.0 to CII
+* Added `ZugferdToPeppolSettings.setForceUBLConversion` and the CLI option `--force-ubl` to always convert to UBL
+* Added `ZugferdToPeppolResult.getOutputSyntax ()`, `getXML ()` and `hasXML ()`; `getUBLXML ()` and `hasUBLXML ()` are deprecated and only return the UBL
+* The CLI writes `name-cii.xml` if the CII is kept
+* Added dependencies on `ddd`, `peppol-id`, `phive-rules-zugferd` and `phive-rules-xrechnung`
 
 v1.0.0 - 2026-11-04
 * Initial version
