@@ -162,7 +162,7 @@ The CLI already includes it.
 
 # News and noteworthy
 
-v1.0.1 - work in progress
+v1.0.1 - 2026-12-09
 * Added a Docker image `phelger/zugferd-to-peppol-bis` of the command line client (`zugferd-to-peppol-bis-cli/Dockerfile`, `docker/build-all.sh`)
 * A CII whose document type (Customization ID) is part of the Peppol code list is no longer converted to UBL by default, but kept as CII with the PDF embedded and validated with the ZUGFeRD or XRechnung rules
   This changes the default output for the ZUGFeRD / Factur-X profile `EN 16931` and XRechnung 3.0 to CII
