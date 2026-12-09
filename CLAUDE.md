@@ -10,6 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Architecture
 
+- The opposite direction is the sibling project `../peppol-bis-to-zugferd`; keep both structurally aligned.
 - `zugferd-to-peppol-bis-lib` is thin glue: kaltblut (hybrid PDF validate / detect / extract) → en16931-cii2ubl (CII D16B → UBL 2.1) → phive-rules-peppol (Peppol BIS Billing 3 validation). `zugferd-to-peppol-bis-cli` is a picocli wrapper around it.
 - Before the mapping, DDD determines the CII document type; if `PredefinedDocumentTypeIdentifierManager` (peppol-id) knows it and its state is not REMOVED, the CII is kept (PDF embedded as BG-24 with type code 916, endpoints / buyer reference applied) and validated by `CIIValidator` (`urn:cen.eu:en16931:2017` → ZUGFeRD EN 16931 latest active, otherwise DDD's VESID). No rules found → UBL. `setForceUBLConversion` / `--force-ubl` always maps. The lookup key of `PredefinedDocumentTypeIdentifierManager` is the URI encoded ID including the scheme (`getURIEncoded ()`, not `getValue ()`).
 - `peppol-commons-bom` is imported explicitly so that the newest code list is used (DDD pulls an older one); bump `peppol-commons.version` when a new code list is released.

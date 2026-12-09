@@ -16,6 +16,8 @@ The mapping to UBL can be forced (`--force-ubl`, `setForceUBLConversion (true)`)
 
 ![Hybrid PDF with embedded CII XML whose Customization ID is part of the Peppol code list stays a CII XML with the embedded PDF](docs/conversion-cii.svg)
 
+For the opposite direction - a Peppol BIS Billing 3 UBL to a ZUGFeRD / Factur-X hybrid invoice with the profile XRECHNUNG - see [peppol-bis-to-zugferd](https://github.com/phax/peppol-bis-to-zugferd).
+
 It glues together existing projects:
 
 | Step | Project | Purpose |
