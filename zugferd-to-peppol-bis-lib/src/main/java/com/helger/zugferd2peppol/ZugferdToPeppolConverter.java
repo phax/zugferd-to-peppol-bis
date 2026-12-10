@@ -193,7 +193,7 @@ public class ZugferdToPeppolConverter
       return null;
     // The lookup requires the URI encoded form including the scheme
     final IPeppolPredefinedDocumentTypeIdentifier aDocType = PredefinedDocumentTypeIdentifierManager.getDocumentTypeIdentifierOfID (aDD.getDocumentTypeID ()
-                                                                                                                                         .getURIEncoded ());
+                                                                                                                                       .getURIEncoded ());
     if (aDocType == null || aDocType.getState ().isRemoved ())
       return null;
     return aDocType;
@@ -204,8 +204,7 @@ public class ZugferdToPeppolConverter
                                           @NonNull final HybridValidationResult aHybridResult,
                                           @NonNull final ErrorList aConversionErrors,
                                           @NonNull final CrossIndustryInvoiceType aCIIInvoice,
-                                          @NonNull final IValidationExecutorSet <IValidationSourceXML> aVES)
-                                                                                                                throws IOException
+                                          @NonNull final IValidationExecutorSet <IValidationSourceXML> aVES) throws IOException
   {
     final HeaderTradeAgreementType aAgreement = aCIIInvoice.getSupplyChainTradeTransaction ()
                                                            .getApplicableHeaderTradeAgreement ();
@@ -282,7 +281,7 @@ public class ZugferdToPeppolConverter
     aHybridValidator.getSettings ()
                     .setCountry (m_aSettings.getCountry ())
                     .setCheckPdfA3 (m_aSettings.isCheckPdfA3 ())
-                    .setApplyDePdfADowngrade (m_aSettings.isApplyDePdfADowngrade ());
+                    .setApplyDeDowngrade (m_aSettings.isApplyDePdfADowngrade ());
     final HybridValidationResult aHybridResult = aHybridValidator.validate (aSource);
     final ErrorList aConversionErrors = new ErrorList ();
     if (!aHybridResult.isValid ())
