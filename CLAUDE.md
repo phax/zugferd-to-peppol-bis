@@ -20,6 +20,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `PeppolBisBillingValidator` takes the VESIDs from a dated class (`PeppolValidation2026_05`) and resolves them with the `LATEST_ACTIVE` pseudo version. When phive-rules-peppol ships a newer release class, switch to it, or resolve the "latest-active" pseudo version without referencing a dated class.
 - The library depends only on `kaltblut-core`, which has no PDF/A-3 validator (only an INFORMATION finding). `kaltblut-verapdf` provides it via ServiceLoader; the CLI includes it and the shade plugin needs `ServicesResourceTransformer` for that.
 
+## Runtime version
+
+The library version is available at runtime via `com.helger.zugferd2peppol.CZugferdToPeppolBisVersion.BUILD_VERSION` (and `BUILD_TIMESTAMP`), read via ph-commons `BuildVersionInfo` from `zugferd-to-peppol-bis-lib/src/main/resources/zugferd-to-peppol-bis-version.properties`, which Maven filters (`${project.version}`, `${maven.build.timestamp}`). The `zugferd-to-peppol-bis-lib` POM filters `*.properties` resources only - do not add other `.properties` files there containing `${...}` that must stay literal.
+
 ## Docker
 
 - `zugferd-to-peppol-bis-cli/Dockerfile` (Temurin 25 JRE, `WORKDIR /data`) always downloads `zugferd-to-peppol-bis-cli-<VERSION>-shaded.jar` from the GitHub release `zugferd-to-peppol-bis-parent-pom-<VERSION>`, never from `target/`. Image `phelger/zugferd-to-peppol-bis`, built and pushed manually with `docker/build-all.sh [version]` (amd64 + arm64); the default version is a constant in the script - bump it on release. No CI.

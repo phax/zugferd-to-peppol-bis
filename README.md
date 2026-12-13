@@ -164,6 +164,10 @@ The CLI already includes it.
 
 # News and noteworthy
 
+v1.0.2 - work in progress
+* Requires at least ph-commons 12.9.2
+* Added the new class `CZugferdToPeppolBisVersion` in `zugferd-to-peppol-bis-lib` with the constants `BUILD_VERSION` and `BUILD_TIMESTAMP`, read from the build-time generated `zugferd-to-peppol-bis-version.properties`
+
 v1.0.1 - 2026-12-09
 * Added a Docker image `phelger/zugferd-to-peppol-bis` of the command line client (`zugferd-to-peppol-bis-cli/Dockerfile`, `docker/build-all.sh`)
 * A CII whose document type (Customization ID) is part of the Peppol code list is no longer converted to UBL by default, but kept as CII with the PDF embedded and validated with the ZUGFeRD or XRechnung rules
