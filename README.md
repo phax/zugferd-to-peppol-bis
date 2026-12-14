@@ -165,7 +165,7 @@ The CLI already includes it.
 
 # News and noteworthy
 
-v2.0.0 - work in progress
+v2.0.0 - 2026-12-14
 * Requires Java 21 as the minimum
 * Requires at least ph-commons 12.9.2
 * Updated to ddd 1.0.0, phive 13.0.2 and phive-rules 5.1.3
