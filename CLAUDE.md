@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build
 
-- Java 17 baseline (inherited from `com.helger:parent-pom`); CI builds on 17, 21 and 25.
+- Java 21 baseline (`java.version` set in the parent POM, overriding the 17 of `com.helger:parent-pom`); CI builds on 21 and 25.
 - `mvn clean install` builds everything; the CLI fat jar is `zugferd-to-peppol-bis-cli/target/zugferd-to-peppol-bis-cli-full.jar`.
 - Single test (JUnit 4): `mvn -pl zugferd-to-peppol-bis-lib test -Dtest=ZugferdToPeppolConverterTest`
 
@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Mapping bugs (CII → UBL) and hybrid PDF handling bugs belong upstream in en16931-cii2ubl or kaltblut. Do not patch them locally in this repo.
 - `ZugferdToPeppolConverter` has separate, duplicated Invoice and CreditNote branches, plus the CII branch (`_keepCII`). Every change of the enrichment (PDF, endpoints, buyer reference) must be applied to all three.
 - Never invent Peppol data that ZUGFeRD does not carry (seller/buyer endpoint, buyer reference). It is only filled from explicit settings and only where the UBL or CII lacks it - see the table in `README.md`.
-- `PeppolBisBillingValidator` takes the VESIDs from a dated class (`PeppolValidation2026_05`) and resolves them with the `LATEST_ACTIVE` pseudo version. When phive-rules-peppol ships a newer release class, switch to it, or resolve the "latest-active" pseudo version without referencing a dated class.
+- `PeppolBisBillingValidator` takes the VESIDs from a dated class (`PeppolValidation2026_11`) and resolves them with the `LATEST_ACTIVE` pseudo version. When phive-rules-peppol ships a newer release class, switch to it, or resolve the "latest-active" pseudo version without referencing a dated class.
 - The library depends only on `kaltblut-core`, which has no PDF/A-3 validator (only an INFORMATION finding). `kaltblut-verapdf` provides it via ServiceLoader; the CLI includes it and the shade plugin needs `ServicesResourceTransformer` for that.
 
 ## Runtime version

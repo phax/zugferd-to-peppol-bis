@@ -31,7 +31,6 @@ import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
 import com.helger.phive.api.result.ValidationResultList;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.en16931.EN16931Validation;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
@@ -114,8 +113,6 @@ public final class CIIValidator
     if (aDoc == null)
       throw new IllegalArgumentException ("The provided CII XML is not well-formed");
 
-    return ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                         aVES,
-                                                         ValidationSourceXML.create ("cii.xml", aDoc));
+    return ValidationExecutionManager.executeValidation (aVES, ValidationSourceXML.create ("cii.xml", aDoc));
   }
 }

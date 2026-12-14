@@ -28,8 +28,7 @@ import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
 import com.helger.phive.api.result.ValidationResultList;
-import com.helger.phive.api.validity.IValidityDeterminator;
-import com.helger.phive.peppol.PeppolValidation2026_05;
+import com.helger.phive.peppol.PeppolValidation2026_11;
 import com.helger.phive.peppol.PeppolValidationBisEurope;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
@@ -70,8 +69,8 @@ public final class PeppolBisBillingValidator
     ValueEnforcer.notNull (aUBLXML, "UBLXML");
 
     // Use "latest active" version
-    final IValidationExecutorSet <IValidationSourceXML> aVES = REGISTRY.getOfID ((bIsCreditNote ? PeppolValidation2026_05.VID_OPENPEPPOL_CREDIT_NOTE_UBL_V3
-                                                                                                : PeppolValidation2026_05.VID_OPENPEPPOL_INVOICE_UBL_V3).getWithVersion (PhivePseudoVersionRegistrarSPIImpl.LATEST_ACTIVE));
+    final IValidationExecutorSet <IValidationSourceXML> aVES = REGISTRY.getOfID ((bIsCreditNote ? PeppolValidation2026_11.VID_OPENPEPPOL_CREDIT_NOTE_UBL_V3
+                                                                                                : PeppolValidation2026_11.VID_OPENPEPPOL_INVOICE_UBL_V3).getWithVersion (PhivePseudoVersionRegistrarSPIImpl.LATEST_ACTIVE));
     if (aVES == null)
       throw new IllegalStateException ("Failed to resolve the Peppol BIS Billing validation execution set");
     if (LOGGER.isDebugEnabled ())
@@ -81,8 +80,6 @@ public final class PeppolBisBillingValidator
     if (aDoc == null)
       throw new IllegalArgumentException ("The provided UBL XML is not well-formed");
 
-    return ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                         aVES,
-                                                         ValidationSourceXML.create ("ubl.xml", aDoc));
+    return ValidationExecutionManager.executeValidation (aVES, ValidationSourceXML.create ("ubl.xml", aDoc));
   }
 }
