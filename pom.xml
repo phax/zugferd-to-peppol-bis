@@ -73,7 +73,7 @@
     <phive-rules.version>5.1.3</phive-rules.version>
     <peppol-commons.version>13.4.1</peppol-commons.version>
     <phlox.version>0.7.0</phlox.version>
-    <phive.version>13.0.2</phive.version>
+    <phive.version>13.0.3</phive.version>
     <ph-pdf-layout.version>8.5.0</ph-pdf-layout.version>
   </properties>
 
